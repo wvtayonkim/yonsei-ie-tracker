@@ -355,7 +355,7 @@
             <div class="twig-label">이수 학점</div>
             <div style="display:flex;align-items:center;gap:12px">
               <input class="numin" id="freeIn" type="number" min="0" placeholder="0" oninput="recalc()">
-              <span class="hint">인정학점 일반선택분 · 교양·전공 초과분 포함</span>
+              <span class="hint">인정학점 일반선택분 · 교양·전공 초과분 포함 <span id="otherInc" style="display:none">· 타전공 3·4천 과목 <b>+<span id="otherIncN">0</span>학점</b> 자동 포함</span></span>
             </div>
           </div>
         </div>
@@ -385,6 +385,7 @@
           </div>
           <div class="twig">
             <div class="twig-label">타전공 3·4천단위 과목</div>
+            <div class="hint" style="margin-bottom:6px">여기 추가한 과목의 학점은 일반선택 학점에 자동 합산되어 졸업 총계에 반영됩니다. 일반선택 입력칸에 중복으로 넣지 마세요.</div>
             <div id="otherList"></div>
             <div class="addrow">
               <input class="in-code" id="uCode" placeholder="학정번호">
@@ -603,10 +604,12 @@ function recalc(){
   const majorE = Math.min(baseE,REQ.base) + elecE;
 
   /* 일반선택 / 3·4천 */
-  const freeE = Number(document.getElementById("freeIn").value)||0;
+  /* 일반선택 / 3·4천 — 타전공 3·4천 추가 과목은 일반선택 학점에 자동 합산 */
+  const otherSum = S.others.reduce((s,c)=>s+c.cr,0);
+  const freeE = (Number(document.getElementById("freeIn").value)||0) + otherSum;
   const autoU = [...BASE,...ELEC].reduce((s,[c,,cr])=>UPPER_RE.test(c)?s+cr*(S.taken[c]||0):s,0)
               + S.custom.reduce((s,c)=>UPPER_RE.test(c.code)?s+c.cr:s,0);
-  const upperE = autoU + S.others.reduce((s,c)=>s+c.cr,0);
+  const upperE = autoU + otherSum;
 
   const totalE = gyoE + majorE + freeE;
 
@@ -623,6 +626,8 @@ function recalc(){
   set("cnt-base", `${Math.min(baseE,6)}/6`);
   set("cnt-elec", `${elecE}/57`);
   set("cnt-auto", `${autoU}학점`);
+  const oi = document.getElementById("otherInc");
+  if(oi){ oi.style.display = otherSum>0 ? "" : "none"; document.getElementById("otherIncN").textContent = otherSum; }
 
   paintBranch("br-g", gyoE, Q.gyoyang);
   paintBranch("br-m", majorE, Q.major);
