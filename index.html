@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>졸업요건 트래커 — 연세대 산업공학과</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F4F2ED; --panel:#FFFFFF; --line:#DDD8CE; --line2:#EAE6DD;
+    --tx:#1F2428; --tx2:#3A4046; --tx3:#565E66; --tx4:#79828A; --tx5:#A0A7AD;
+    --amber:#A66B14; --amber-d:#E2CB9C; --amber-t:rgba(166,107,20,.08);
+    --indigo:#4757B0; --indigo-d:#C9CFEC; --indigo-t:rgba(71,87,176,.08);
+    --slate:#3F6B5F; --slate-d:#C2D5CE; --slate-t:rgba(63,107,95,.08);
+    --violet:#7A5A9E; --violet-d:#D7CBE5; --violet-t:rgba(122,90,158,.08);
+    --warn:#B0424E;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans KR',system-ui,sans-serif;
+       min-height:100vh;padding:36px 20px 60px}
+  .mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+  .wrap{max-width:1180px;margin:0 auto}
+
+  header{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:34px}
+  .kicker{font-family:'IBM Plex Mono';font-size:11px;letter-spacing:.22em;color:var(--tx4);
+          text-transform:uppercase;margin-bottom:10px}
+  h1{font-size:27px;font-weight:600;margin-bottom:8px}
+  .sub{font-family:'IBM Plex Mono';font-size:12px;color:var(--tx4)}
+  .modewrap{display:inline-flex;align-items:center;gap:6px;margin-left:16px;cursor:pointer;
+            font-family:'IBM Plex Sans KR';font-size:12.5px;color:var(--tx3);font-weight:500}
+  .modewrap input{accent-color:#A66B14;width:14px;height:14px;cursor:pointer}
+  .resetbtn{font-family:'IBM Plex Sans KR';font-size:12px;color:var(--tx4);background:none;
+            border:1px solid #D5D0C6;padding:3px 10px;margin-left:12px;cursor:pointer}
+  .resetbtn:hover{color:var(--warn);border-color:var(--warn)}
+
+  /* ===== 마인드맵 레이아웃 ===== */
+  .map{position:relative;display:grid;grid-template-columns:230px 1fr;gap:0 90px;align-items:start}
+  #wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+  .rootcol{position:sticky;top:24px;z-index:1}
+  .branches{display:flex;flex-direction:column;gap:26px;z-index:1;position:relative}
+
+  /* 루트 노드 */
+  .root{border:1px solid var(--line);background:#FFFFFF;padding:22px;text-align:center}
+  .ring{position:relative;width:160px;height:160px;margin:8px auto 14px}
+  .ring svg{transform:rotate(-90deg);width:100%;height:100%;display:block}
+  .ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .big{font-family:'IBM Plex Mono';font-size:38px;font-weight:600;line-height:1;
+             font-variant-numeric:tabular-nums;color:var(--tx)}
+  .ring .den2{font-family:'IBM Plex Mono';font-size:13px;color:var(--tx4);margin-top:5px;
+              font-variant-numeric:tabular-nums}
+  .ring .pctline{font-family:'IBM Plex Mono';font-size:11.5px;color:var(--tx3);margin-top:4px;
+                 font-variant-numeric:tabular-nums}
+  .root .remain{font-size:13px;color:var(--tx2);font-weight:500}
+  .root .remain.done{color:#3F6B5F}
+  .rootchk{list-style:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2);text-align:left}
+  .rootchk li{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--tx3);padding:3px 0}
+  .rootchk li .m{font-family:'IBM Plex Mono';font-size:10px;color:#B8BEC4;width:12px;flex:none}
+  .rootchk li.ok{color:var(--tx4)}
+  .rootchk li.ok .m{color:#3F6B5F}
+  .rootchk li .v{font-family:'IBM Plex Mono';font-size:11px;color:var(--tx5);margin-left:auto;font-variant-numeric:tabular-nums}
+  .root .title{font-family:'IBM Plex Mono';font-size:10px;letter-spacing:.2em;color:var(--tx4);
+               text-transform:uppercase;margin-bottom:2px}
+
+  /* 가지 노드 */
+  .branch{position:relative;border:1px solid var(--line);background:var(--panel)}
+  .bhead{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;user-select:none}
+  .bhead:hover{background:#F7F4EE}
+  .bring{width:44px;height:44px;position:relative;flex:none}
+  .bring svg{transform:rotate(-90deg);width:100%;height:100%;display:block}
+  .bring .pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+              font-family:'IBM Plex Mono';font-size:10px;color:var(--tx3);font-variant-numeric:tabular-nums}
+  .bname{font-size:16px;font-weight:500}
+  .bnum{font-family:'IBM Plex Mono';font-size:14px;margin-left:auto;font-variant-numeric:tabular-nums}
+  .bnum .den{color:var(--tx5)}
+  .bstat{font-family:'IBM Plex Mono';font-size:10px;padding:3px 8px;letter-spacing:.1em}
+  .caret{font-family:'IBM Plex Mono';font-size:11px;color:var(--tx5);width:12px}
+  .bbody{border-top:1px solid var(--line2);padding:16px 18px 18px;display:none}
+  .branch.open .bbody{display:block}
+
+  /* 자식 노드 그룹 (가지 안 마인드맵 느낌: 왼쪽 줄기) */
+  .twig{position:relative;padding-left:18px;margin-bottom:16px}
+  .twig:last-child{margin-bottom:0}
+  .twig::before{content:'';position:absolute;left:4px;top:6px;bottom:6px;width:1px;background:var(--line)}
+  .twig-label{font-size:13px;font-weight:600;letter-spacing:.02em;
+              color:var(--tx2);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .twig-label .cnt{font-family:'IBM Plex Mono';font-size:11.5px;font-weight:400;
+                   font-variant-numeric:tabular-nums;color:var(--tx4)}
+
+  /* 칩 노드 */
+  .nodes{display:flex;flex-direction:column;gap:9px}
+  .domgrp{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+  .glabel{font-size:12.5px;font-weight:600;color:var(--tx3);margin-right:3px;min-width:78px}
+  .glabel.must{color:#A66B14}
+  .glabel em{font-style:normal;font-family:'IBM Plex Mono';font-size:11px;font-weight:400;
+             color:var(--tx4);margin-left:4px;font-variant-numeric:tabular-nums}
+  .chip{font-family:'IBM Plex Sans KR',system-ui,sans-serif;font-size:13.5px;font-weight:500;
+        padding:8px 13px;border:1px solid #D5D0C6;
+        background:transparent;color:var(--tx2);cursor:pointer;transition:.15s;display:inline-flex;
+        align-items:center;gap:7px}
+  .chip .dot{font-family:'IBM Plex Mono';font-size:10px;color:#B8BEC4}
+  .chip:hover{border-color:#A8A296}
+  .chip.on{color:var(--c);border-color:var(--c);background:var(--ct)}
+  .chip.on .dot{color:var(--c)}
+  .chip .xn{font-size:10px;color:var(--tx5)}
+  .chip.on .xn{color:var(--c)}
+  .chip.must:not(.on){border-color:var(--cd)}
+  .chip.warnflag:not(.on){border-color:var(--cd)}
+  /* 필수 표시: 왼쪽 색 바 */
+  .chip.req{border-left:3px solid var(--c)}
+  .crs.req{box-shadow:inset 3px 0 0 var(--c)}
+  .crs .xn{font-family:'IBM Plex Mono';font-size:11px;color:var(--indigo);flex:none;font-weight:600}
+
+  /* 도메인 노드 (자유영역: 클릭 순환) */
+  .dom{position:relative}
+  .dom .badge{position:absolute;top:-7px;right:-7px;background:var(--c);color:#FFFFFF;
+              font-size:10px;font-family:'IBM Plex Mono';width:16px;height:16px;display:flex;
+              align-items:center;justify-content:center;border-radius:50%}
+
+  /* 채플 스테퍼 */
+  .stepper{display:inline-flex;align-items:center;gap:5px}
+  .stepper button{font-family:'IBM Plex Mono';width:26px;height:26px;border:1px solid #D5D0C6;
+                  background:none;color:var(--tx3);cursor:pointer}
+  .stepper button:hover{border-color:#A8A296}
+  .seg{display:flex;gap:3px;padding:0 6px}
+  .seg i{width:14px;height:14px;border:1px solid #D5D0C6;cursor:pointer;transition:.15s}
+  .seg i.on{border-color:var(--amber);background:var(--amber-t)}
+  .stepval{font-size:12.5px;color:var(--tx3);font-variant-numeric:tabular-nums;margin-left:6px}
+
+  /* 전공 과목 그리드 */
+  .courses{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  @media(max-width:760px){.courses{grid-template-columns:1fr}}
+  .crs{display:flex;align-items:center;gap:9px;padding:7px 6px;margin:0 -6px;cursor:pointer;
+       background:none;border:none;text-align:left;color:inherit;font:inherit;transition:.12s}
+  .crs:hover{background:#F7F4EE}
+  .crs .dot{font-family:'IBM Plex Mono';font-size:11px;color:#B8BEC4;width:11px;flex:none}
+  .crs .code{font-family:'IBM Plex Mono';font-size:11.5px;color:#6E777F;flex:none;font-variant-numeric:tabular-nums}
+  .crs .nm{font-size:14px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .crs .cr1{font-family:'IBM Plex Mono';font-size:10px;color:var(--tx5);flex:none}
+  .crs.on .dot,.crs.on .code{color:var(--indigo)}
+  .crs.on .nm{color:var(--tx)}
+
+  /* 추가 폼 / 리스트 */
+  .addrow{display:flex;gap:8px;margin-top:8px}
+  .addrow input{background:#FFFFFF;border:1px solid #D5D0C6;color:var(--tx);padding:7px 9px;
+                font-size:13px;outline:none;min-width:0}
+  .addrow input:focus{border-color:#8A9298}
+  .addrow .in-code{font-family:'IBM Plex Mono';width:98px;font-size:12px;flex:none}
+  .addrow .in-name{flex:1}
+  .addrow .in-cr{font-family:'IBM Plex Mono';width:60px;text-align:right;flex:none}
+  .addrow button{font-family:'IBM Plex Mono';font-size:12px;padding:0 14px;background:none;
+                 border:1px solid var(--cd);color:var(--c);cursor:pointer;flex:none}
+  .added{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:13.5px;color:var(--tx2)}
+  .added .code{font-family:'IBM Plex Mono';font-size:11px;color:var(--c)}
+  .added .cr{font-family:'IBM Plex Mono';font-size:11px;color:var(--tx4)}
+  .added .del{margin-left:auto;background:none;border:none;color:var(--tx4);cursor:pointer;
+              font-family:'IBM Plex Mono';font-size:11px}
+  .added .del:hover{color:var(--warn)}
+
+  input[type=number]::-webkit-inner-spin-button{opacity:.35}
+  .numin{font-family:'IBM Plex Mono';width:84px;background:#FFFFFF;border:1px solid #D5D0C6;
+         color:var(--tx);padding:7px 9px;text-align:right;font-size:13px;outline:none;
+         font-variant-numeric:tabular-nums}
+  .hint{font-size:12.5px;color:var(--tx4);line-height:1.7}
+  .hint b{color:var(--tx3);font-weight:600}
+  .warntx{color:var(--warn)}
+  .oktx{color:var(--c)}
+
+  /* 유의사항 / 푸터 */
+  .notes{border-top:1px solid var(--line);padding-top:22px;margin:40px 0 26px}
+  .notes h2{font-family:'IBM Plex Mono';font-size:11px;letter-spacing:.18em;color:var(--tx4);
+            text-transform:uppercase;margin-bottom:14px;font-weight:500}
+  .notes li{display:flex;gap:12px;font-size:13.5px;line-height:1.7;color:#5A626A;
+            list-style:none;margin-bottom:10px}
+  .notes .no{font-family:'IBM Plex Mono';font-size:11px;color:var(--tx5);flex:none;padding-top:2px}
+  .disclaim{border:1px solid #E5D9BB;background:#FBF5E4;padding:12px 16px;
+            font-size:12.5px;line-height:1.75;color:#8A6D2E}
+
+  @media(max-width:920px){
+    body{padding:24px 14px 48px}
+    .map{grid-template-columns:1fr;gap:20px}
+    .rootcol{position:static}
+    #wires{display:none}
+    .root{display:block;text-align:center;padding:18px 16px}
+    .ring{width:150px;height:150px;margin:8px auto 12px}
+    .ring .pctline{font-size:12px;margin-top:5px}
+    .rootchk{margin-top:12px}
+    .bname{font-size:15px}
+    .bhead{padding:12px 14px}
+    .bbody{padding:14px 14px 16px}
+    .addrow{flex-wrap:wrap}
+    .addrow .in-name{flex:1 1 100%;order:-1}
+    .glabel{min-width:0;width:100%}
+  }
+  @media(max-width:400px){
+    .courses{grid-template-columns:1fr}
+    .chip{font-size:13px;padding:7px 11px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="kicker">연세대학교 · 산업공학과</div>
+    <h1>졸업요건 트래커</h1>
+    <div class="sub">2023~2024학번 · 단일전공
+      <label class="modewrap"><input type="checkbox" id="trToggle" onchange="setTransfer(this.checked)"><span>편입생 (3학년)</span></label>
+      <button class="resetbtn" onclick="resetAll()">초기화</button>
+    </div>
+  </header>
+
+  <div class="map" id="map">
+    <svg id="wires"></svg>
+
+    <!-- ══ 루트 ══ -->
+    <div class="rootcol">
+      <div class="root" id="rootNode">
+        <div>
+          <div class="title">졸업학점</div>
+          <div class="ring">
+            <svg width="160" height="160" viewBox="0 0 160 160">
+              <circle cx="80" cy="80" r="68" fill="none" stroke="#E6E1D6" stroke-width="9"/>
+              <circle id="rootArc" cx="80" cy="80" r="68" fill="none" stroke="#23282D" stroke-width="9"
+                      stroke-linecap="butt" stroke-dasharray="427.3" stroke-dashoffset="427.3"
+                      style="transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1)"/>
+            </svg>
+            <div class="num">
+              <div class="big" id="rootNum">0</div>
+              <div class="den2">/ 130</div>
+              <div class="pctline" id="rootPct">0%</div>
+            </div>
+          </div>
+          <div class="remain" id="rootRemain">130학점 남음</div>
+          <ul class="rootchk" id="rootChk"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 가지들 ══ -->
+    <div class="branches">
+
+      <!-- ── 교양 37 ── -->
+      <section class="branch open" id="br-g" style="--c:var(--amber);--cd:var(--amber-d);--ct:var(--amber-t)">
+        <div class="bhead" onclick="toggleBranch('br-g')">
+          <span class="caret">−</span>
+          <div class="bring">
+            <svg width="44" height="44" viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="var(--amber-d)" stroke-width="4"/>
+              <circle class="arc" cx="22" cy="22" r="18" fill="none" stroke="var(--amber)" stroke-width="4"
+                      stroke-dasharray="113.1" stroke-dashoffset="113.1"
+                      style="transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1)"/>
+            </svg>
+            <span class="pct">0%</span>
+          </div>
+          <span class="bname">교양</span>
+          <span class="bstat" style="display:none">충족</span>
+          <span class="bnum"><span class="cur">0</span><span class="den"> / 37</span></span>
+        </div>
+        <div class="bbody">
+
+          <div class="twig">
+            <div class="twig-label">교양기초 <span class="cnt" id="cnt-basic">0/8</span></div>
+            <div class="nodes">
+              <div class="stepper">
+                <button onclick="chapel(-1)">−</button>
+                <span class="seg" id="chapelSeg"></span>
+                <button onclick="chapel(1)">+</button>
+                <span class="stepval" id="chapelVal">채플 0회 · 0학점</span>
+              </div>
+              <div class="domgrp">
+                <button class="chip req" data-unit="writing" data-cr="3" onclick="unit(this)"><span class="dot">○</span>글쓰기 (YCB1101)</button>
+                <button class="chip req" data-unit="christ" data-cr="3" onclick="unit(this)"><span class="dot">○</span>기독교의이해</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="twig" id="etcTwig">
+            <div class="twig-label">공통 필수 <span class="cnt" id="cnt-etc">0/2</span></div>
+            <div class="nodes"><div class="domgrp">
+              <button class="chip req" data-unit="he" data-cr="1" onclick="unit(this)"><span class="dot">○</span>사회참여 (HE) · 1학점</button>
+              <button class="chip req" data-unit="rc" data-cr="1" onclick="unit(this)"><span class="dot">○</span>Yonsei RC101 · 1학점</button>
+            </div></div>
+          </div>
+
+          <div class="twig">
+            <div class="twig-label">대학교양 <span class="cnt" id="cnt-univ">0/27학점 · 영역 0/8</span></div>
+            <div class="nodes" id="domainNodes"><!-- JS 생성 --></div>
+            <div class="hint" style="margin-top:10px">
+              지정 영역 4개(<b>정보와기술*·논리와수리·자연과우주·생명과환경</b>)는 지정 과목/학점이 있습니다.
+              일반영역 6개는 클릭할 때마다 이수 과목 수가 순환(3학점/과목)되며, <b>6개 중 4개 이상</b>을 채워야 합니다.
+              합쳐서 <b>10개 영역 중 8개 이상</b> + <b>정보와기술 필수</b>. 일반영역 학점은 12학점까지 요건에 산입됩니다.
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ── 전공 63 ── -->
+      <section class="branch open" id="br-m" style="--c:var(--indigo);--cd:var(--indigo-d);--ct:var(--indigo-t)">
+        <div class="bhead" onclick="toggleBranch('br-m')">
+          <span class="caret">−</span>
+          <div class="bring">
+            <svg width="44" height="44" viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="var(--indigo-d)" stroke-width="4"/>
+              <circle class="arc" cx="22" cy="22" r="18" fill="none" stroke="var(--indigo)" stroke-width="4"
+                      stroke-dasharray="113.1" stroke-dashoffset="113.1"
+                      style="transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1)"/>
+            </svg>
+            <span class="pct">0%</span>
+          </div>
+          <span class="bname">전공</span>
+          <span class="bstat" style="display:none">충족</span>
+          <span class="bnum"><span class="cur">0</span><span class="den"> / 63</span></span>
+        </div>
+        <div class="bbody">
+          <div class="twig">
+            <div class="twig-label">전공기초 · 필수 6학점 <span class="cnt" id="cnt-base">0/6</span></div>
+            <div class="courses" id="baseCourses"></div>
+            <div class="hint" style="margin-top:6px">초과분은 전공 소계에 6학점까지만 산입.</div>
+          </div>
+          <div class="twig">
+            <div class="twig-label">전공선택 <span class="cnt" id="cnt-elec">0/57</span></div>
+            <div class="courses" id="elecCourses"></div>
+            <div class="hint" style="margin-top:8px">왼쪽 색 바가 있는 과목은 필수. UT세미나는 반복 수강 가능 — 클릭할 때마다 횟수(×n)가 늘어납니다.</div>
+            <div id="customList" style="margin-top:10px"></div>
+            <div class="addrow">
+              <input class="in-code" id="mCode" placeholder="학정번호">
+              <input class="in-name" id="mName" placeholder="과목명 (대학원 과목·구 교과목 등)">
+              <input class="in-cr" id="mCr" type="number" min="0" placeholder="학점">
+              <button onclick="addCourse('m')">추가</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 일반선택 30 ── -->
+      <section class="branch" id="br-f" style="--c:var(--slate);--cd:var(--slate-d);--ct:var(--slate-t)">
+        <div class="bhead" onclick="toggleBranch('br-f')">
+          <span class="caret">+</span>
+          <div class="bring">
+            <svg width="44" height="44" viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="var(--slate-d)" stroke-width="4"/>
+              <circle class="arc" cx="22" cy="22" r="18" fill="none" stroke="var(--slate)" stroke-width="4"
+                      stroke-dasharray="113.1" stroke-dashoffset="113.1"
+                      style="transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1)"/>
+            </svg>
+            <span class="pct">0%</span>
+          </div>
+          <span class="bname">일반선택</span>
+          <span class="bstat" style="display:none">충족</span>
+          <span class="bnum"><span class="cur">0</span><span class="den"> / 30</span></span>
+        </div>
+        <div class="bbody">
+          <div class="twig">
+            <div class="twig-label">이수 학점</div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <input class="numin" id="freeIn" type="number" min="0" placeholder="0" oninput="recalc()">
+              <span class="hint">인정학점 일반선택분 · 교양·전공 초과분 포함</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 3·4천단위 45 ── -->
+      <section class="branch open" id="br-u" style="--c:var(--violet);--cd:var(--violet-d);--ct:var(--violet-t)">
+        <div class="bhead" onclick="toggleBranch('br-u')">
+          <span class="caret">−</span>
+          <div class="bring">
+            <svg width="44" height="44" viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="var(--violet-d)" stroke-width="4"/>
+              <circle class="arc" cx="22" cy="22" r="18" fill="none" stroke="var(--violet)" stroke-width="4"
+                      stroke-dasharray="113.1" stroke-dashoffset="113.1"
+                      style="transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1)"/>
+            </svg>
+            <span class="pct">0%</span>
+          </div>
+          <span class="bname">3·4000단위</span>
+          <span class="bstat" style="display:none">충족</span>
+          <span class="bnum"><span class="cur">0</span><span class="den"> / 45</span></span>
+        </div>
+        <div class="bbody">
+          <div class="twig">
+            <div class="twig-label">전공 체크 자동 계산 <span class="cnt" id="cnt-auto">0학점</span></div>
+            <div class="hint">학정번호 넷째자리 3·4 과목 — 전공에서 체크하면 자동 반영.</div>
+          </div>
+          <div class="twig">
+            <div class="twig-label">타전공 3·4천단위 과목</div>
+            <div id="otherList"></div>
+            <div class="addrow">
+              <input class="in-code" id="uCode" placeholder="학정번호">
+              <input class="in-name" id="uName" placeholder="과목명">
+              <input class="in-cr" id="uCr" type="number" min="0" placeholder="학점">
+              <button onclick="addCourse('u')">추가</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- ══ 유의사항 ══ -->
+  <div class="notes">
+    <h2>유의사항</h2>
+    <ul>
+      <li><span class="no">01</span><span>IIE4113(정보산업응용종합설계)은 2019학년도부터 미개설 — 전공선택 1과목 추가 이수로 대체 인정.</span></li>
+      <li><span class="no">02</span><span>3~4학년은 일반대학원 산업공학과 과목을 학부 학점(전공선택)으로 취득 가능 (학기 2과목·총 4과목 이내, 학부-대학원 연계과정생 제외).</span></li>
+      <li><span class="no">03</span><span>전공기초-대학교양 교차인정 최대 6학점 — 졸업이수학점에는 1회만 산입.</span></li>
+      <li><span class="no">04</span><span>포탈 자가진단 결과와 다를 경우 학과 사무실에 확인 (자가진단은 학과별 특성이 일부 미반영될 수 있음 — 포탈 안내문 명시).</span></li>
+      <li><span class="no">05</span><span>편입생: 채플 2회(1학점)만 의무이며 RC101·사회참여는 면제. 인정학점 확정 내역은 포탈 '인정학점/대체교과목조회'에서 확인.</span></li>
+      <li><span class="no">06</span><span>편입생의 기독교의이해·정보와기술(공학정보처리)은 학점인정 신청 불가 — 본교에서 직접 이수.</span></li>
+    </ul>
+  </div>
+
+  <div class="disclaim">
+    참고용 도구입니다. 졸업사정의 최종 판단은 대학요람·학과 사무실(02-2123-4010)·교무처 학사지원팀(02-2123-2087) 확인을 따르십시오.
+  </div>
+</div>
+
+<script>
+/* ============ 데이터 ============ */
+const BASE = [
+  ["IIE2109","산업공학기초통계",3],
+  ["IIE2110","정보프로그래밍",3],
+  ["IIE2112","산업공학기초수학",3],
+];
+const ELEC = [
+  ["IIE2002","UT세미나",1,true],
+  ["IIE2101","산업공학개론",3],["IIE2102","산업정보관리론",3],["IIE2104","OR확정모델",3],
+  ["IIE2107","데이터분석",3],["IIE2111","공학리더십",3],
+  ["IIE3101","OR확률모델",3],["IIE3102","생산계획론",3],["IIE3104","생산공정관리",3],
+  ["IIE3105","공급망경영",3],["IIE3107","품질공학",3],["IIE3110","시뮬레이션",3],
+  ["IIE3111","금융공학",3],["IIE3113","기술혁신경영",3],["IIE3114","하이테크제품마케팅",3],
+  ["IIE3116","하이테크시장분석",3],
+  ["IIE4101","경영과학설계",3],["IIE4102","데이터마이닝이론및응용",3],["IIE4103","지식추론과텍스트마이닝",3],
+  ["IIE4105","생산시스템분석",3],["IIE4106","테크노비즈니스디자인",3],["IIE4111","투자공학",3],
+  ["IIE4114","ICT경영",3],["IIE4115","인간컴퓨터상호작용",3],["IIE4117","혁신네트워크경제",3],
+  ["IIE4118","제품및서비스개발론",3],["IIE4121","신뢰성공학",3],["IIE4122","인공지능최적화",3],
+  ["IIE4123","딥러닝과응용",3],["IIE4124","최적화이론및응용",3],
+];
+/* 대학교양 — 지정 4영역(정보와기술*·논리와수리·자연과우주·생명과환경) + 일반 6영역(4개 이상) */
+const DOMAIN_FREE = ["문학과예술","인간과역사","언어와표현","가치와윤리","국가와사회","지역과세계"];
+const REQ = { total:130, gyoyang:37, basic:8, univ:27, univFree:12,
+              base:6, elective:57, major:63, free:30, upper:45 };
+const UPPER_RE = /[34]\d{3}/;
+
+/* ============ 상태 ============ */
+const S = {
+  chapel:0,               // 회 (일반 0~4 · 편입 0~2, 0.5학점/회)
+  transfer:false,         // 편입생(3학년) 모드
+  units:{},               // 칩 id -> bool
+  freeDom:{},             // 자유영역 name -> 과목 수
+  taken:{},               // 전공 code -> 이수 횟수 (반복과목은 2 이상 가능)
+  custom:[], others:[],
+};
+/* 편입생: 채플 2회(1학점)·HE/RC 면제 → 교양 34, 일반선택 33 (총 130 동일) */
+function R(){
+  return S.transfer
+    ? {...REQ, gyoyang:34, free:33, basic:7, chapelMax:2}
+    : {...REQ, chapelMax:4};
+}
+function setTransfer(on){
+  S.transfer = on;
+  S.chapel = Math.min(S.chapel, R().chapelMax);
+  if(on){ S.units.he = false; S.units.rc = false; }
+  const etcTwig = document.getElementById("etcTwig");
+  if(etcTwig) etcTwig.style.display = on ? "none" : "";
+  buildChapel(); paintChapel(); recalc();
+  requestAnimationFrame(drawWires);
+}
+
+/* ============ 렌더 (1회) ============ */
+function chipHTML(u){
+  return `<button class="chip" data-unit="${u.id}" data-cr="${u.cr}" onclick="unit(this)"><span class="dot">○</span>${u.label}</button>`;
+}
+function buildDomains(){
+  const el = document.getElementById("domainNodes");
+  let h = "";
+  // 지정 영역: 그룹 라벨 + 지정 과목 칩 (영역명 1회만)
+  h += `<div class="domgrp"><span class="glabel must">정보와기술 *</span>
+          <button class="chip req must" data-unit="d_info" data-cr="3" data-dom="정보와기술" onclick="unit(this)"><span class="dot">○</span>공학정보처리 (ENG1108)</button>
+        </div>`;
+  h += `<div class="domgrp"><span class="glabel">논리와수리</span>
+          <button class="chip req" data-unit="d_l1" data-cr="3" data-dom="논리와수리" onclick="unit(this)"><span class="dot">○</span>공학수학(1)</button>
+          <button class="chip req" data-unit="d_l2" data-cr="3" data-dom="논리와수리" onclick="unit(this)"><span class="dot">○</span>공학수학(2)</button>
+        </div>`;
+  // 자연과우주·생명과환경: 영역명 자체가 칩 (3학점 1과목)
+  h += `<div class="domgrp">
+          <button class="chip req" data-unit="d_nat" data-cr="3" data-dom="자연과우주" onclick="unit(this)"><span class="dot">○</span>자연과우주</button>
+          <button class="chip req" data-unit="d_life" data-cr="3" data-dom="생명과환경" onclick="unit(this)"><span class="dot">○</span>생명과환경</button>
+        </div>`;
+  // 자유 영역 6개
+  h += `<div class="domgrp"><span class="glabel">일반영역 <em id="freecnt">0/4</em></span>`;
+  for(const name of DOMAIN_FREE){
+    h += `<button class="chip dom" data-free="${name}" onclick="cycleDom(this)">
+            <span class="dot">○</span>${name}<span class="xn"></span></button>`;
+  }
+  h += `</div>`;
+  el.innerHTML = h;
+}
+function buildChapel(){
+  const seg = document.getElementById("chapelSeg");
+  seg.innerHTML = Array.from({length:R().chapelMax},(_,i)=>`<i onclick="chapelSeg(${i})"></i>`).join("");
+}
+function buildCourses(){
+  document.getElementById("baseCourses").innerHTML = BASE.map(([c,n,cr])=>
+    `<button class="crs req" data-code="${c}" data-cr="${cr}" onclick="course(this)">
+       <span class="dot">○</span><span class="code">${c}</span><span class="nm">${n}</span></button>`).join("");
+  document.getElementById("elecCourses").innerHTML = ELEC.map(([c,n,cr,rep])=>
+    `<button class="crs" data-code="${c}" data-cr="${cr}" ${rep?'data-rep="1"':''} onclick="course(this)">
+       <span class="dot">○</span><span class="code">${c}</span><span class="nm">${n}</span>${cr!==3?`<span class="cr1">${cr}학점</span>`:""}${rep?'<span class="xn"></span>':''}</button>`).join("");
+  buildChapel();
+}
+
+/* ============ 조작 ============ */
+function unit(el){
+  const id = el.dataset.unit;
+  S.units[id] = !S.units[id];
+  el.classList.toggle("on", S.units[id]);
+  el.querySelector(".dot").textContent = S.units[id] ? "✓" : "○";
+  recalc();
+}
+function cycleDom(el){
+  const name = el.dataset.free;
+  S.freeDom[name] = ((S.freeDom[name]||0) + 1) % 4;   // 0→1→2→3→0
+  const n = S.freeDom[name];
+  el.classList.toggle("on", n>0);
+  el.querySelector(".dot").textContent = n>0 ? "✓" : "○";
+  el.querySelector(".xn").textContent = n>1 ? ` ×${n}` : "";
+  recalc();
+}
+function course(el){
+  const c = el.dataset.code;
+  if(el.dataset.rep){
+    S.taken[c] = ((S.taken[c]||0) + 1) % 5;      // 0→1→2→3→4→0
+    const n = S.taken[c];
+    el.classList.toggle("on", n>0);
+    el.querySelector(".dot").textContent = n>0 ? "✓" : "○";
+    el.querySelector(".xn").textContent = n>1 ? `×${n}` : "";
+  } else {
+    S.taken[c] = S.taken[c] ? 0 : 1;
+    el.classList.toggle("on", !!S.taken[c]);
+    el.querySelector(".dot").textContent = S.taken[c] ? "✓" : "○";
+  }
+  recalc();
+}
+function chapel(d){ S.chapel = Math.max(0, Math.min(R().chapelMax, S.chapel+d)); paintChapel(); recalc(); }
+function chapelSeg(i){ S.chapel = (i+1===S.chapel) ? i : i+1; paintChapel(); recalc(); }
+function paintChapel(){
+  document.querySelectorAll("#chapelSeg i").forEach((el,i)=>el.classList.toggle("on", i<S.chapel));
+  document.getElementById("chapelVal").textContent = `채플 ${S.chapel}회 · ${S.chapel*0.5}학점`;
+}
+function addCourse(kind){
+  const p = kind==="m" ? ["mCode","mName","mCr"] : ["uCode","uName","uCr"];
+  const code = document.getElementById(p[0]).value.trim().toUpperCase();
+  const name = document.getElementById(p[1]).value.trim() || "(직접 추가)";
+  const cr = Number(document.getElementById(p[2]).value);
+  if(!code || !cr) return;
+  (kind==="m" ? S.custom : S.others).push({code,name,cr});
+  p.forEach(id=>document.getElementById(id).value="");
+  paintLists(); recalc();
+}
+function delCourse(kind,i){ (kind==="m"?S.custom:S.others).splice(i,1); paintLists(); recalc(); }
+function paintLists(){
+  document.getElementById("customList").innerHTML = S.custom.map((c,i)=>
+    `<div class="added" style="--c:var(--indigo)"><span class="code">✓ ${c.code}</span><span>${c.name}</span>
+     <span class="cr">${c.cr}학점</span><button class="del" onclick="delCourse('m',${i})">삭제</button></div>`).join("");
+  document.getElementById("otherList").innerHTML = S.others.map((c,i)=>
+    `<div class="added" style="--c:var(--violet)"><span class="code">✓ ${c.code}</span><span>${c.name}</span>
+     <span class="cr">${c.cr}학점</span><button class="del" onclick="delCourse('u',${i})">삭제</button></div>`).join("");
+}
+function toggleBranch(id){
+  const b = document.getElementById(id);
+  b.classList.toggle("open");
+  b.querySelector(".caret").textContent = b.classList.contains("open") ? "−" : "+";
+  requestAnimationFrame(drawWires);
+}
+
+/* ============ 계산 ============ */
+function recalc(){
+  const Q = R();
+  /* 교양 */
+  const basicE = S.chapel*0.5 + (S.units.writing?3:0) + (S.units.christ?3:0);
+  const FIXED = [["d_info","정보와기술",3],["d_l1","논리와수리",3],["d_l2","논리와수리",3],
+                 ["d_nat","자연과우주",3],["d_life","생명과환경",3]];
+  let fixedE = 0, domSet = new Set();
+  for(const [id,dom,cr] of FIXED){ if(S.units[id]){ fixedE+=cr; domSet.add(dom); } }
+  let freeCourses = 0, freeDomCnt = 0;
+  for(const name of DOMAIN_FREE){
+    const n = S.freeDom[name]||0;
+    if(n>0){ domSet.add(name); freeDomCnt++; }
+    freeCourses += n;
+  }
+  const freeDomE = Math.min(freeCourses*3, Q.univFree);
+  const freeDomTotal = freeCourses*3;
+  const univE = fixedE + freeDomE;
+  const etcE = S.transfer ? 0 : (S.units.he?1:0) + (S.units.rc?1:0);
+  const gyoE  = basicE + fixedE + freeDomTotal + etcE;
+
+  /* 전공 */
+  const baseE = BASE.reduce((s,[c,,cr])=>s+cr*(S.taken[c]||0),0);
+  const elecE = ELEC.reduce((s,[c,,cr])=>s+cr*(S.taken[c]||0),0) + S.custom.reduce((s,c)=>s+c.cr,0);
+  const majorE = Math.min(baseE,REQ.base) + elecE;
+
+  /* 일반선택 / 3·4천 */
+  const freeE = Number(document.getElementById("freeIn").value)||0;
+  const autoU = [...BASE,...ELEC].reduce((s,[c,,cr])=>UPPER_RE.test(c)?s+cr*(S.taken[c]||0):s,0)
+              + S.custom.reduce((s,c)=>UPPER_RE.test(c.code)?s+c.cr:s,0);
+  const upperE = autoU + S.others.reduce((s,c)=>s+c.cr,0);
+
+  const totalE = gyoE + majorE + freeE;
+
+  /* 라벨 */
+  const set = (id,t)=>document.getElementById(id).textContent=t;
+  set("cnt-basic", `${basicE}/${Q.basic}`);
+  if(!S.transfer) set("cnt-etc", `${etcE}/2`);
+  let domTxt = `${univE}/27학점 · 영역 ${domSet.size}/8`;
+  if(!domSet.has("정보와기술")) domTxt += " · 정보와기술 필수";
+  if(freeDomCnt<4) domTxt += ` · 일반영역 ${freeDomCnt}/4`;
+  set("cnt-univ", domTxt);
+  const fc = document.getElementById("freecnt");
+  if(fc){ fc.textContent = `${freeDomCnt}/4 영역`; fc.style.color = freeDomCnt>=4 ? "var(--amber)" : "var(--tx4)"; }
+  set("cnt-base", `${Math.min(baseE,6)}/6`);
+  set("cnt-elec", `${elecE}/57`);
+  set("cnt-auto", `${autoU}학점`);
+
+  paintBranch("br-g", gyoE, Q.gyoyang);
+  paintBranch("br-m", majorE, Q.major);
+  paintBranch("br-f", freeE, Q.free);
+  paintBranch("br-u", upperE, Q.upper);
+
+  /* 루트 — 졸업 판정: 학점 총량 + 전 요건 동시 충족 */
+  const conds = [
+    { n:`교양 ${Q.gyoyang}학점`,   ok: gyoE   >= Q.gyoyang, v:`${gyoE}/${Q.gyoyang}` },
+    { n:"대학교양 영역 요건",      ok: domSet.size>=8 && domSet.has("정보와기술") && freeDomCnt>=4 && univE>=27,
+      v:`${domSet.size}/8` },
+    { n:"전공기초 6학점",          ok: baseE  >= Q.base,   v:`${Math.min(baseE,6)}/6` },
+    { n:"전공 63학점",            ok: majorE >= Q.major,  v:`${majorE}/63` },
+    { n:"3·4000단위 45학점",      ok: upperE >= Q.upper,  v:`${upperE}/45` },
+    { n:"총 130학점",             ok: totalE >= Q.total,  v:`${totalE}/130` },
+  ];
+  const met = conds.filter(c=>c.ok).length;
+  const allOk = met === conds.length;
+
+  document.getElementById("rootChk").innerHTML = conds.map(c=>
+    `<li class="${c.ok?'ok':''}"><span class="m">${c.ok?'✓':'○'}</span>${c.n}<span class="v">${c.v}</span></li>`).join("");
+
+  const numEl = document.getElementById("rootNum");
+  const numStr = String(totalE);
+  numEl.textContent = numStr;
+  numEl.style.fontSize = numStr.length>=6 ? "24px" : numStr.length===5 ? "28px" : numStr.length===4 ? "33px" : "38px";
+  set("rootPct", Math.min(100,Math.round(totalE/REQ.total*100))+"% 달성");
+  const rm = document.getElementById("rootRemain");
+  rm.textContent = allOk ? "졸업 요건 충족" :
+    (totalE>=REQ.total ? `요건 ${conds.length-met}건 미충족` : `${REQ.total-totalE}학점 남음 · 요건 ${met}/${conds.length}`);
+  rm.classList.toggle("done", allOk);
+
+  const C = 427.3;
+  const arc = document.getElementById("rootArc");
+  arc.style.strokeDashoffset = C*(1-Math.min(1,totalE/REQ.total));
+  arc.style.stroke = allOk ? "#3F6B5F" : "#23282D";
+  save();
+}
+function paintBranch(id,e,r){
+  const b = document.getElementById(id);
+  b.querySelector(".cur").textContent = e;
+  b.querySelector(".cur").style.color = e>=r ? "var(--c)" : "var(--tx)";
+  b.querySelector(".den").textContent = ` / ${r}`;
+  const C = 113.1;
+  b.querySelector(".arc").style.strokeDashoffset = C*(1-Math.min(1,e/r));
+  b.querySelector(".pct").textContent = Math.min(100,Math.round(e/r*100))+"%";
+  const st = b.querySelector(".bstat");
+  st.style.display = e>=r ? "" : "none";
+  st.style.background = "var(--ct)"; st.style.color = "var(--c)";
+}
+
+/* ============ 연결선 (마인드맵 와이어) ============ */
+function drawWires(){
+  const svg = document.getElementById("wires");
+  const map = document.getElementById("map");
+  const mr = map.getBoundingClientRect();
+  svg.setAttribute("viewBox", `0 0 ${mr.width} ${mr.height}`);
+  svg.setAttribute("width", mr.width); svg.setAttribute("height", mr.height);
+  const root = document.getElementById("rootNode").getBoundingClientRect();
+  const x0 = root.right - mr.left, y0 = root.top - mr.top + root.height/2;
+  let paths = "";
+  for(const id of ["br-g","br-m","br-f","br-u"]){
+    const b = document.getElementById(id).getBoundingClientRect();
+    const x1 = b.left - mr.left, y1 = b.top - mr.top + 36;
+    const mx = (x0+x1)/2;
+    paths += `<path d="M ${x0} ${y0} C ${mx} ${y0}, ${mx} ${y1}, ${x1} ${y1}"
+              fill="none" stroke="#CFC9BC" stroke-width="1.5"/>`;
+  }
+  svg.innerHTML = paths;
+}
+
+/* ============ 저장 (localStorage) ============ */
+const KEY = "yonsei-ie-tracker-v1";
+function save(){
+  try{
+    localStorage.setItem(KEY, JSON.stringify({ ...S, free: document.getElementById("freeIn").value }));
+  }catch(e){/* 미지원 환경에서는 세션 한정 동작 */}
+}
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if(!d) return;
+    S.chapel = d.chapel||0; S.transfer = !!d.transfer;
+    S.units = d.units||{}; S.freeDom = d.freeDom||{}; S.taken = d.taken||{};
+    S.custom = d.custom||[]; S.others = d.others||[];
+    document.getElementById("freeIn").value = d.free||"";
+    document.getElementById("trToggle").checked = S.transfer;
+  }catch(e){}
+}
+function applyState(){
+  document.querySelectorAll(".chip[data-unit]").forEach(el=>{
+    const on = !!S.units[el.dataset.unit];
+    el.classList.toggle("on", on);
+    el.querySelector(".dot").textContent = on ? "✓" : "○";
+  });
+  document.querySelectorAll(".chip[data-free]").forEach(el=>{
+    const n = S.freeDom[el.dataset.free]||0;
+    el.classList.toggle("on", n>0);
+    el.querySelector(".dot").textContent = n>0 ? "✓" : "○";
+    el.querySelector(".xn").textContent = n>1 ? ` ×${n}` : "";
+  });
+  document.querySelectorAll(".crs[data-code]").forEach(el=>{
+    const n = S.taken[el.dataset.code]||0;
+    el.classList.toggle("on", n>0);
+    el.querySelector(".dot").textContent = n>0 ? "✓" : "○";
+    const xn = el.querySelector(".xn");
+    if(xn) xn.textContent = n>1 ? `×${n}` : "";
+  });
+  const etcTwig = document.getElementById("etcTwig");
+  if(etcTwig) etcTwig.style.display = S.transfer ? "none" : "";
+}
+function resetAll(){
+  if(!confirm("입력한 이수 현황을 모두 초기화할까요?")) return;
+  try{ localStorage.removeItem(KEY); }catch(e){}
+  location.reload();
+}
+
+/* ============ 초기화 ============ */
+buildDomains(); buildCourses();
+load(); applyState(); buildChapel(); paintChapel(); paintLists(); recalc();
+window.addEventListener("resize", drawWires);
+requestAnimationFrame(drawWires);
+</script>
+</body>
+</html>
